@@ -196,14 +196,28 @@ return {
 			emmet_ls = {},
 			tailwindcss = {},
 			ts_ls = {},
+			ruff = {
+				init_options = {
+					settings = {
+						args = {},
+					},
+				},
+				on_attach = function(client, bufnr)
+					client.server_capabilities.diagnosticProvider = false
+				end,
+			},
 			pyright = {
 				settings = {
-					pyright = {
+					python = {
 						analysis = {
 							typeCheckingMode = "basic",
 							diagnosticMode = "openFilesOnly",
 							autoSearchPaths = true,
-							useLibraryCodeForTypes = false, -- Faster startup
+							useLibraryCodeForTypes = false,
+							diagnosticSeverityOverrides = {
+								reportUnusedImport = "none",
+								reportUnusedVariable = "none",
+							},
 						},
 					},
 				},
