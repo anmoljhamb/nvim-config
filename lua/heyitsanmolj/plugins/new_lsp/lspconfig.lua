@@ -1,12 +1,3 @@
-local function organize_imports()
-	local params = {
-		command = "_typescript.organizeImports",
-		arguments = { vim.api.nvim_buf_get_name(0) },
-	}
-	vim.lsp.buf.execute_command(params)
-	vim.notify("Organizing imports...", vim.log.levels.INFO)
-end
-
 return {
 	"neovim/nvim-lspconfig",
 	dependencies = {
@@ -157,11 +148,6 @@ return {
 			-- Performance: Reduce update frequency
 			update_in_insert = false,
 		})
-
-		-- LSP servers and clients are able to communicate to each other what features they support.
-		--  By default, Neovim doesn't support everything that is in the LSP specification.
-		--  When you add blink.cmp, luasnip, etc. Neovim now has *more* capabilities.
-		--  So, we create new capabilities with blink.cmp, and then broadcast that to the servers.
 		local capabilities = require("blink.cmp").get_lsp_capabilities()
 
 		-- Enable the following language servers

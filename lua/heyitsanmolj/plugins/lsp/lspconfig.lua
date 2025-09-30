@@ -1,340 +1,182 @@
-vim.api.nvim_create_autocmd("LspAttach", {
-	callback = function(args)
-		local new_client = vim.lsp.get_client_by_id(args.data.client_id)
-		if not new_client then
-			return
-		end
-
-		local root_dir = new_client.config.root_dir
-		local client_name = new_client.name
-
-		-- Find all clients with same name and root_dir
-		local similar_clients = vim.tbl_filter(function(c)
-			return c.name == client_name and c.config.root_dir == root_dir and c.id ~= new_client.id
-		end, vim.lsp.get_active_clients())
-
-		-- Stop all but the most recent one (newly attached)
-		for _, dup in ipairs(similar_clients) do
-			vim.lsp.stop_client(dup.id)
-			vim.schedule(function()
-				vim.notify(
-					string.format("🛑 Killed duplicate %s client (id: %d) for root %s", client_name, dup.id, root_dir),
-					vim.log.levels.WARN
-				)
-			end)
-		end
-	end,
-})
-
 local function organize_imports()
 	local params = {
 		command = "_typescript.organizeImports",
 		arguments = { vim.api.nvim_buf_get_name(0) },
-		title = "",
 	}
-
-	local clients = vim.lsp.get_clients({ name = "ts_ls" })
-	if #clients == 0 then
-		vim.notify("No ts_ls client found", vim.log.levels.ERROR)
-		return
-	end
-	local client = clients[1]
-	client:exec_cmd(params)
-	vim.notify("Imports sorted", vim.log.levels.INFO)
+	vim.lsp.buf.execute_command(params)
+	vim.notify("Organizing imports...", vim.log.levels.INFO)
 end
-
-local keymap = vim.keymap.set
-local opts = { noremap = true, silent = true }
 
 return {
 	"neovim/nvim-lspconfig",
-	event = { "BufReadPre", "BufNewFile" },
 	dependencies = {
-		"hrsh7th/cmp-nvim-lsp",
-		{ "antosha417/nvim-lsp-file-operations", config = true },
+		{ "mason-org/mason.nvim", opts = {} },
+		"mason-org/mason-lspconfig.nvim",
+		"WhoIsSethDaniel/mason-tool-installer.nvim",
+		{ "j-hui/fidget.nvim", opts = {} },
+		"saghen/blink.cmp",
 	},
 	config = function()
-		-- import lspconfig plugin
-		local lspconfig = require("lspconfig")
+		vim.api.nvim_create_autocmd("LspAttach", {
+			group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
+			callback = function(event)
+				local map = function(keys, func, desc, mode)
+					mode = mode or "n"
+					vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
+				end
 
-		-- import cmp-nvim-lsp plugin
-		local cmp_nvim_lsp = require("cmp_nvim_lsp")
-		local util = require("lspconfig/util")
+				map("<leader>oi", organize_imports, "[O]rganize [I]mports")
+				map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
+				map("<A-.>", vim.lsp.buf.code_action, "[G]oto Code [A]ction", { "n", "x" })
+				map("<leader>gr", require("telescope.builtin").lsp_references, "[G]oto [R]eferences")
+				map("<leader>gi", require("telescope.builtin").lsp_implementations, "[G]oto [I]mplementation")
+				map("<leader>gds", require("telescope.builtin").lsp_definitions, "[G]oto [D]efinition")
+				map("<leader>gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
+				map("<leader>go", require("telescope.builtin").lsp_document_symbols, "Open Document Symbols")
+				map("<leader>gO", require("telescope.builtin").lsp_dynamic_workspace_symbols, "Open Workspace Symbols")
+				map("<leader>gt", require("telescope.builtin").lsp_type_definitions, "[G]oto [T]ype Definition")
+				map("<leader>d", vim.diagnostic.open_float, "Open Floating [D]iagnostic")
+				map("[d", function()
+					vim.diagnostic.jump({ count = -1, float = true })
+				end, "Show the Next [D]iagnostic")
+				map("]d", function()
+					vim.diagnostic.jump({ count = 1, float = true })
+				end, "Show the Previous [D]iagnostic")
+				map("<leader>D", "<cmd>Telescope diagnostics bufnr=0<CR>", "Show the diagnostics of the current file.")
 
-		local on_attach = function(_, bufnr)
-			opts.buffer = bufnr
+				-- This function resolves a difference between neovim nightly (version 0.11) and stable (version 0.10)
+				---@param client vim.lsp.Client
+				---@param method vim.lsp.protocol.Method
+				---@param bufnr? integer some lsp support methods only in specific files
+				---@return boolean
+				local function client_supports_method(client, method, bufnr)
+					return client:supports_method(method, bufnr)
+				end
 
-			-- set keybinds
-			opts.desc = "Show LSP references"
-			keymap("n", "<leader>gr", "<cmd>Telescope lsp_references<CR>", opts) -- show definition, references
+				local client = vim.lsp.get_client_by_id(event.data.client_id)
+				if
+					client
+					and client_supports_method(
+						client,
+						vim.lsp.protocol.Methods.textDocument_documentHighlight,
+						event.buf
+					)
+				then
+					local highlight_augroup = vim.api.nvim_create_augroup("kickstart-lsp-highlight", { clear = false })
+					vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
+						buffer = event.buf,
+						group = highlight_augroup,
+						callback = vim.lsp.buf.document_highlight,
+					})
 
-			opts.desc = "Go to declaration"
-			keymap("n", "<leader>gd", vim.lsp.buf.declaration, opts) -- go to declaration
+					vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+						buffer = event.buf,
+						group = highlight_augroup,
+						callback = vim.lsp.buf.clear_references,
+					})
 
-			opts.desc = "Show LSP definitions"
-			keymap("n", "<leader>gds", "<cmd>Telescope lsp_definitions<CR>", opts) -- show lsp definitions
-
-			opts.desc = "Show LSP implementations"
-			keymap("n", "<leader>gi", "<cmd>Telescope lsp_implementations<CR>", opts) -- show lsp implementations
-
-			opts.desc = "Show LSP type definitions"
-			keymap("n", "<leader>gt", "<cmd>Telescope lsp_type_definitions<CR>", opts) -- show lsp type definitions
-
-			opts.desc = "See available code actions"
-			keymap({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, opts) -- see available code actions, in visual mode will apply to selection
-			keymap({ "n", "v" }, "<A-.>", vim.lsp.buf.code_action, opts) -- see available code actions, in visual mode will apply to selection
-
-			opts.desc = "Smart rename"
-			keymap("n", "<leader>rn", vim.lsp.buf.rename, opts) -- smart rename
-			keymap("n", "<F2>", vim.lsp.buf.rename, opts) -- smart rename
-
-			-- Global diagnostic keymaps
-			keymap("n", "<leader>d", vim.diagnostic.open_float, opts)
-			keymap("n", "<leader>D", "<cmd>Telescope diagnostics bufnr=0<CR>", opts)
-			keymap("n", "[d", function()
-				vim.diagnostic.jump({ count = -1, float = true })
-			end, opts)
-			keymap("n", "]d", function()
-				vim.diagnostic.jump({ count = 1, float = true })
-			end, opts)
-
-			opts.desc = "Show documentation for what is under cursor"
-			keymap("n", "<leader>K", vim.lsp.buf.hover, opts) -- show documentation for what is under cursor
-
-			opts.desc = "Restart LSP"
-			keymap("n", "<leader>lr", ":LspRestart<CR>", opts) -- mapping to restart lsp if necessary
-
-			opts.desc = "LSP Info"
-		end
-
-		-- used to enable autocompletion (assign to every lsp server config)
-		local capabilities = cmp_nvim_lsp.default_capabilities()
-
-		-- Change the Diagnostic symbols in the sign column (gutter)
-		-- (not in youtube nvim video)
-		vim.diagnostic.config({
-			signs = {
-				active = {
-					{ name = "DiagnosticSignError", text = " " },
-					{ name = "DiagnosticSignWarn", text = " " },
-					{ name = "DiagnosticSignHint", text = "󰠠 " },
-					{ name = "DiagnosticSignInfo", text = " " },
-				},
-			},
-		})
-
-		lspconfig["docker_compose_language_service"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "yaml", "yaml.docker-compose" }, -- Matches Docker Compose files
-			settings = {
-				dockerComposeLanguageService = {
-					format = { enabled = true }, -- Optional: Enable formatting
-				},
-			},
-		})
-
-		lspconfig["dockerls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-		})
-
-		-- configure java server
-		lspconfig["jdtls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-		})
-
-		-- configure html server
-		lspconfig["html"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "html", "ejs" },
-		})
-
-		lspconfig["rust_analyzer"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "rust" },
-			root_dir = util.root_pattern("Cargo.toml"),
-			settings = {
-				["rust_analyzer"] = {
-					cargo = {
-						allFeatures = true,
-					},
-				},
-			},
-		})
-
-		-- configure typescript server with plugin
-		lspconfig["ts_ls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			commands = {
-				OrganizeImports = {
-					organize_imports,
-					description = "Organize Imports",
-				},
-			},
-			settings = {},
-			filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "ejs" },
-		})
-
-		-- configure css server
-		lspconfig["cssls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = {
-				"css",
-				"scss",
-				"sass",
-				"rasi",
-			},
-		})
-
-		-- configure tailwindcss server
-		lspconfig["tailwindcss"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = {
-				"html",
-				"typescriptreact",
-				"javascriptreact",
-			},
-		})
-
-		-- configure svelte server
-		lspconfig["svelte"].setup({
-			capabilities = capabilities,
-			on_attach = function(client, bufnr)
-				on_attach(client, bufnr)
-
-				vim.api.nvim_create_autocmd("BufWritePost", {
-					pattern = { "*.js", "*.ts" },
-					callback = function(ctx)
-						if client.name == "svelte" then
-							client.notify("$/onDidChangeTsOrJsFile", { uri = ctx.file })
-						end
-					end,
-				})
+					vim.api.nvim_create_autocmd("LspDetach", {
+						group = vim.api.nvim_create_augroup("kickstart-lsp-detach", { clear = true }),
+						callback = function(event2)
+							vim.lsp.buf.clear_references()
+							vim.api.nvim_clear_autocmds({ group = "kickstart-lsp-highlight", buffer = event2.buf })
+						end,
+					})
+				end
+				if
+					client
+					and client_supports_method(client, vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf)
+				then
+					map("<leader>th", function()
+						vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }))
+					end, "[T]oggle Inlay [H]ints")
+				end
 			end,
 		})
 
-		-- configure prisma orm server
-		lspconfig["prismals"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
+		-- Diagnostic Config
+		vim.diagnostic.config({
+			severity_sort = true,
+			float = { border = "rounded", source = "if_many" },
+			underline = { severity = vim.diagnostic.severity.ERROR },
+			signs = vim.g.have_nerd_font and {
+				text = {
+					[vim.diagnostic.severity.ERROR] = "󰅚 ",
+					[vim.diagnostic.severity.WARN] = "󰀪 ",
+					[vim.diagnostic.severity.INFO] = "󰋽 ",
+					[vim.diagnostic.severity.HINT] = "󰌶 ",
+				},
+			} or {},
+			virtual_text = {
+				source = "if_many",
+				spacing = 2,
+				format = function(diagnostic)
+					local diagnostic_message = {
+						[vim.diagnostic.severity.ERROR] = diagnostic.message,
+						[vim.diagnostic.severity.WARN] = diagnostic.message,
+						[vim.diagnostic.severity.INFO] = diagnostic.message,
+						[vim.diagnostic.severity.HINT] = diagnostic.message,
+					}
+					return diagnostic_message[diagnostic.severity]
+				end,
+			},
 		})
 
-		-- configure graphql language server
-		lspconfig["graphql"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "graphql", "gql", "svelte", "typescriptreact", "javascriptreact" },
-		})
-
-		-- configure emmet language server
-		lspconfig["emmet_ls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "html", "typescriptreact", "javascriptreact", "css", "sass", "scss", "less", "svelte" },
-		})
-
-		lspconfig["clangd"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			filetypes = { "cpp", "c" },
-		})
-
-		-- configure php lsp
-		lspconfig["intelephense"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-		})
-
-		-- configure python server
-		lspconfig["pyright"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			single_file_support = false,
-			root_dir = require("lspconfig").util.root_pattern("pyrightconfig.json", "requirements.txt", ".git"),
-		})
-
-		-- configure arduino_language_server server
-		lspconfig["arduino_language_server"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			-- cmd = {
-			-- 	"/home/anmol/go/bin/arduino-language-server",
-			-- 	-- ">",
-			-- 	-- "~/logfile.log",
-			-- 	-- "2>&1",
-			--
-			-- 	-- "-clangd",
-			-- 	-- "/usr/bin/clangd",
-			-- 	-- "-cli",
-			-- 	-- "/home/anmol/bin/arduino-cli",
-			-- 	-- "-cli-config",
-			-- 	-- "$HOME/.arduino15/arduino-cli.yaml",
-			-- 	-- "-fqbn",
-			-- 	-- "esp32:esp32:esp32doit-devkit-v1",
-			-- },
-		})
-
-		-- configure lua server (with special settings)
-		lspconfig["lua_ls"].setup({
-			capabilities = capabilities,
-			on_attach = on_attach,
-			settings = { -- custom settings for lua
-				Lua = {
-					-- make the language server recognize "vim" global
-					diagnostics = {
-						globals = { "vim" },
+		local capabilities = require("blink.cmp").get_lsp_capabilities()
+		local servers = {
+			emmet_ls = {},
+			tailwindcss = {},
+			ts_ls = {},
+			ruff = {
+				init_options = {
+					settings = {
+						args = {},
 					},
-					workspace = {
-						-- make language server aware of runtime files
-						library = {
-							[vim.fn.expand("$VIMRUNTIME/lua")] = true,
-							[vim.fn.stdpath("config") .. "/lua"] = true,
+				},
+				on_attach = function(client, bufnr)
+					client.server_capabilities.diagnosticProvider = false
+				end,
+			},
+			pyright = {
+				settings = {
+					python = {
+						pythonPath = vim.fn.exepath("python"),
+						analysis = {
+							typeCheckingMode = "basic",
+							diagnosticMode = "workspace",
+							autoSearchPaths = true,
+							useLibraryCodeForTypes = true,
+							autoImportCompletions = true,
+							diagnosticSeverityOverrides = {
+								reportUnusedImport = "none",
+								reportUnusedVariable = "none",
+							},
 						},
 					},
 				},
 			},
-		})
-
-		local dartExcludedFolders = {
-			-- vim.fn.expand("$HOME/AppData/Local/Pub/Cache"),
-			-- vim.fn.expand("$HOME/.pub-cache"),
-			-- vim.fn.expand("/opt/homebrew/"),
-			-- vim.fn.expand("$HOME/tools/flutter/"),
-		}
-
-		lspconfig["dartls"].setup({
-			on_attach = on_attach,
-			capabilities = capabilities,
-			cmd = {
-				"dart",
-				"language-server",
-				"--protocol=lsp",
-				-- "--port=8123",
-				-- "--instrumentation-log-file=/Users/robertbrunhage/Desktop/lsp-log.txt",
-			},
-			filetypes = { "dart" },
-			init_options = {
-				onlyAnalyzeProjectsWithOpenFiles = false,
-				suggestFromUnimportedLibraries = true,
-				closingLabels = true,
-				outline = false,
-				flutterOutline = false,
-			},
-			settings = {
-				dart = {
-					analysisExcludedFolders = dartExcludedFolders,
-					updateImportsOnRename = true,
-					completeFunctionCalls = true,
-					showTodos = true,
+			lua_ls = {
+				settings = {
+					Lua = {
+						completion = {
+							callSnippet = "Replace",
+						},
+					},
 				},
 			},
+		}
+
+		local ensure_installed = vim.tbl_keys(servers or {})
+		vim.list_extend(ensure_installed, {
+			"stylua",
 		})
+
+		require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
+
+		local lspconfig = require("lspconfig")
+		for server_name, server_config in pairs(servers) do
+			vim.lsp.enable(server_name)
+			vim.lsp.config(server_name, server_config)
+		end
 	end,
 }
