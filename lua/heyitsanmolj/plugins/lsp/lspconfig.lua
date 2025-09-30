@@ -122,7 +122,6 @@ return {
 			},
 		})
 
-		local capabilities = require("blink.cmp").get_lsp_capabilities()
 		local servers = {
 			emmet_ls = {},
 			tailwindcss = {},
@@ -173,7 +172,6 @@ return {
 
 		require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
 
-		local lspconfig = require("lspconfig")
 		for server_name, server_config in pairs(servers) do
 			vim.lsp.enable(server_name)
 			vim.lsp.config(server_name, server_config)
