@@ -7,38 +7,19 @@ local function organize_imports()
 	vim.notify("Organizing imports...", vim.log.levels.INFO)
 end
 
-local lsp_log_group = vim.api.nvim_create_augroup("lsp-log-timings", { clear = true })
-
-vim.api.nvim_create_autocmd("BufReadPre", {
-	group = lsp_log_group,
-	callback = function(args)
-		-- store open time per buffer
-		vim.b[args.buf].lsp_open_start = vim.loop.hrtime()
-	end,
-})
-
 return {
 	"neovim/nvim-lspconfig",
 	dependencies = {
 		{ "mason-org/mason.nvim", opts = {} },
 		"mason-org/mason-lspconfig.nvim",
 		"WhoIsSethDaniel/mason-tool-installer.nvim",
-
-		-- Useful status updates for LSP.
 		{ "j-hui/fidget.nvim", opts = {} },
-
-		-- Allows extra capabilities provided by blink.cmp
 		"saghen/blink.cmp",
 	},
 	config = function()
 		vim.api.nvim_create_autocmd("LspAttach", {
 			group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
 			callback = function(event)
-				-- NOTE: Remember that Lua is a real programming language, and as such it is possible
-				-- to define small helper and utility functions so you don't have to repeat yourself.
-				--
-				-- In this case, we create a function that lets us more easily define mappings specific
-				-- for LSP related items. It sets the mode, buffer and description for us each time.
 				local map = function(keys, func, desc, mode)
 					mode = mode or "n"
 					vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = "LSP: " .. desc })

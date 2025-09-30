@@ -79,10 +79,10 @@ return { -- Autocompletion
 			default = { "lsp", "path", "snippets", "lazydev", "buffer" },
 			providers = {
 				lazydev = { module = "lazydev.integrations.blink", score_offset = 5 },
-				lsp = { score_offset = 1 },
-				buffer = { score_offset = 9 },
-				snippets = { score_offset = 8 },
-				path = { score_offset = 10 },
+				lsp = { score_offset = 100 },
+				buffer = { score_offset = 90 },
+				path = { score_offset = 80 },
+				snippets = { score_offset = 70 },
 			},
 		},
 
