@@ -114,7 +114,7 @@ km.set("v", "<C-_>", "gc", { remap = true, desc = "Comment" })
 km.set("i", "<C-_>", "<Esc>gccA ", { remap = true, desc = "Comment" })
 
 -- Fugitve
---
+--()
 km.set("n", "<leader>gs", ":Git<CR>", { desc = "Git Status" })
 km.set("n", "<leader>gb", ":G blame<CR>", { desc = "Git Blame" })
 km.set("n", "<leader>gft", ":G fetch<CR>", { desc = "Git Fetch" })
@@ -150,3 +150,6 @@ km.set("v", "<leader>fc", ":<C-U>'<,'>foldclose<CR>", { noremap = true, silent =
 km.set("v", "<leader>fo", ":<C-U>'<,'>foldopen<CR>", { noremap = true, silent = true })
 
 km.set("n", "<leader>bu", ":DBUIToggle<CR>")
+
+-- km.set("v", "<leader>sw", ":set wrap<CR>", { desc = "Set Wrap" })
+-- km.set("v", "<leader>snw", ":set nowrap<CR>", { desc = "Set No Wrap" })
