@@ -141,7 +141,7 @@ return {
 					python = {
 						pythonPath = vim.fn.exepath("python"),
 						analysis = {
-							typeCheckingMode = "basic",
+							typeCheckingMode = "standard",
 							diagnosticMode = "workspace",
 							autoSearchPaths = true,
 							useLibraryCodeForTypes = true,
