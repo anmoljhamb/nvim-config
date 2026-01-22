@@ -20,6 +20,7 @@ require("lazy").setup({
 	{ import = "heyitsanmolj.plugins.ui" },
 	{ import = "heyitsanmolj.plugins.ux" },
 	{ import = "heyitsanmolj.plugins.db" },
+	{ import = "heyitsanmolj.plugins.new_lsp" },
 }, {
 	checker = {
 		enabled = true,

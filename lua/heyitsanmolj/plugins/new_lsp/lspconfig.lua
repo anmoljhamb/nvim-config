@@ -1,3 +1,12 @@
+local function organize_imports()
+	local params = {
+		command = "_typescript.organizeImports",
+		arguments = { vim.api.nvim_buf_get_name(0) },
+	}
+	vim.lsp.buf.execute_command(params)
+	vim.notify("Organizing imports...", vim.log.levels.INFO)
+end
+
 return {
 	"neovim/nvim-lspconfig",
 	dependencies = {
@@ -186,29 +195,29 @@ return {
 				end,
 			},
 			dartls = {
-				-- cmd = {
-				-- 	"dart",
-				-- 	"language-server",
-				-- 	"--protocol=lsp",
-				-- 	-- "--port=8123",
-				-- 	-- "--instrumentation-log-file=/Users/robertbrunhage/Desktop/lsp-log.txt",
-				-- },
-				-- filetypes = { "dart" },
-				-- init_options = {
-				-- 	onlyAnalyzeProjectsWithOpenFiles = false,
-				-- 	suggestFromUnimportedLibraries = true,
-				-- 	closingLabels = true,
-				-- 	outline = false,
-				-- 	flutterOutline = false,
-				-- },
-				-- settings = {
-				-- 	dart = {
-				-- 		analysisExcludedFolders = dartExcludedFolders,
-				-- 		updateImportsOnRename = true,
-				-- 		completeFunctionCalls = true,
-				-- 		showTodos = true,
-				-- 	},
-				-- },
+				cmd = {
+					"dart",
+					"language-server",
+					"--protocol=lsp",
+					-- "--port=8123",
+					-- "--instrumentation-log-file=/Users/robertbrunhage/Desktop/lsp-log.txt",
+				},
+				filetypes = { "dart" },
+				init_options = {
+					onlyAnalyzeProjectsWithOpenFiles = false,
+					suggestFromUnimportedLibraries = true,
+					closingLabels = true,
+					outline = false,
+					flutterOutline = false,
+				},
+				settings = {
+					dart = {
+						analysisExcludedFolders = dartExcludedFolders,
+						updateImportsOnRename = true,
+						completeFunctionCalls = true,
+						showTodos = true,
+					},
+				},
 			},
 			pyright = {
 				settings = {
@@ -267,31 +276,35 @@ return {
 
 		vim.list_extend(ensure_installed, formatters)
 
+		ensure_installed = vim.tbl_filter(function(name)
+			return name ~= "dartls"
+		end, ensure_installed)
+
 		require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
 
 		local lspconfig = require("lspconfig")
 		for server_name, server_config in pairs(servers) do
+			-- vim.notify("Setting up LSP: " .. server_name, vim.log.levels.INFO)
 			local final_config = vim.tbl_deep_extend("force", {
 				capabilities = capabilities,
-				on_attach = on_attach,
 			}, server_config)
 
 			lspconfig[server_name].setup(final_config)
 		end
 
-		require("mason-lspconfig").setup({
-			ensure_installed = ensure_installed,
-			automatic_installation = true,
-			-- handlers = {
-			-- 	function(server_name)
-			-- 		local server = servers[server_name] or {}
-			-- 		-- This handles overriding only values explicitly passed
-			-- 		-- by the server configuration above. Useful when disabling
-			-- 		-- certain features of an LSP (for example, turning off formatting for ts_ls)
-			-- 		server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-			-- 		require("lspconfig")[server_name].setup(server)
-			-- 	end,
-			-- },
-		})
+		-- require("mason-lspconfig").setup({
+		-- 	ensure_installed = ensure_installed,
+		-- 	automatic_installation = true,
+		-- 	-- handlers = {
+		-- 	-- 	function(server_name)
+		-- 	-- 		local server = servers[server_name] or {}
+		-- 	-- 		-- This handles overriding only values explicitly passed
+		-- 	-- 		-- by the server configuration above. Useful when disabling
+		-- 	-- 		-- certain features of an LSP (for example, turning off formatting for ts_ls)
+		-- 	-- 		server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
+		-- 	-- 		require("lspconfig")[server_name].setup(server)
+		-- 	-- 	end,
+		-- 	-- },
+		-- })
 	end,
 }
