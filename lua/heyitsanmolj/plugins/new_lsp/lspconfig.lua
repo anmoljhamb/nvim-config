@@ -158,8 +158,20 @@ return {
 		--  - filetypes (table): Override the default list of associated filetypes for the server
 		--  - capabilities (table): Override fields in capabilities. Can be used to disable certain LSP features.
 		--  - settings (table): Override the default settings passed when initializing the server.
+		--
+		local dartExcludedFolders = {
+			-- vim.fn.expand("$HOME/AppData/Local/Pub/Cache"),
+			-- vim.fn.expand("$HOME/.pub-cache"),
+			-- vim.fn.expand("/opt/homebrew/"),
+			-- vim.fn.expand("$HOME/tools/flutter/"),
+		}
+
 		--        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
+
 		local servers = {
+			clangd = {
+				-- filetypes = { "cpp", "c" },
+			},
 			emmet_ls = {},
 			tailwindcss = {},
 			ts_ls = {},
@@ -172,6 +184,31 @@ return {
 				on_attach = function(client, bufnr)
 					client.server_capabilities.diagnosticProvider = false
 				end,
+			},
+			dartls = {
+				-- cmd = {
+				-- 	"dart",
+				-- 	"language-server",
+				-- 	"--protocol=lsp",
+				-- 	-- "--port=8123",
+				-- 	-- "--instrumentation-log-file=/Users/robertbrunhage/Desktop/lsp-log.txt",
+				-- },
+				-- filetypes = { "dart" },
+				-- init_options = {
+				-- 	onlyAnalyzeProjectsWithOpenFiles = false,
+				-- 	suggestFromUnimportedLibraries = true,
+				-- 	closingLabels = true,
+				-- 	outline = false,
+				-- 	flutterOutline = false,
+				-- },
+				-- settings = {
+				-- 	dart = {
+				-- 		analysisExcludedFolders = dartExcludedFolders,
+				-- 		updateImportsOnRename = true,
+				-- 		completeFunctionCalls = true,
+				-- 		showTodos = true,
+				-- 	},
+				-- },
 			},
 			pyright = {
 				settings = {
@@ -242,19 +279,19 @@ return {
 			lspconfig[server_name].setup(final_config)
 		end
 
-		-- require("mason-lspconfig").setup({
-		-- 	ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
-		-- 	automatic_installation = false,
-		-- 	handlers = {
-		-- 		function(server_name)
-		-- 			local server = servers[server_name] or {}
-		-- 			-- This handles overriding only values explicitly passed
-		-- 			-- by the server configuration above. Useful when disabling
-		-- 			-- certain features of an LSP (for example, turning off formatting for ts_ls)
-		-- 			server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-		-- 			require("lspconfig")[server_name].setup(server)
-		-- 		end,
-		-- 	},
-		-- })
+		require("mason-lspconfig").setup({
+			ensure_installed = ensure_installed,
+			automatic_installation = true,
+			-- handlers = {
+			-- 	function(server_name)
+			-- 		local server = servers[server_name] or {}
+			-- 		-- This handles overriding only values explicitly passed
+			-- 		-- by the server configuration above. Useful when disabling
+			-- 		-- certain features of an LSP (for example, turning off formatting for ts_ls)
+			-- 		server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
+			-- 		require("lspconfig")[server_name].setup(server)
+			-- 	end,
+			-- },
+		})
 	end,
 }
