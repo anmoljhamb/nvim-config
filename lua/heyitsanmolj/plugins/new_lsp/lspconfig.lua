@@ -157,7 +157,14 @@ return {
 			-- Performance: Reduce update frequency
 			update_in_insert = false,
 		})
-		local capabilities = require("blink.cmp").get_lsp_capabilities()
+		-- Start with base capabilities and merge blink.cmp capabilities
+		local base_capabilities = vim.lsp.protocol.make_client_capabilities()
+		local blink_capabilities = require("blink.cmp").get_lsp_capabilities()
+		local capabilities = vim.tbl_deep_extend("force", base_capabilities, blink_capabilities)
+
+		-- Ensure position encoding is set for Neovim 0.11+
+		capabilities.general = capabilities.general or {}
+		capabilities.general.positionEncodings = { "utf-16", "utf-8" }
 
 		-- Enable the following language servers
 		--  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
@@ -282,14 +289,15 @@ return {
 
 		require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
 
-		local lspconfig = require("lspconfig")
+		-- Use new vim.lsp.config API (nvim 0.11+)
 		for server_name, server_config in pairs(servers) do
 			-- vim.notify("Setting up LSP: " .. server_name, vim.log.levels.INFO)
 			local final_config = vim.tbl_deep_extend("force", {
 				capabilities = capabilities,
 			}, server_config)
 
-			lspconfig[server_name].setup(final_config)
+			vim.lsp.config[server_name] = final_config
+			vim.lsp.enable(server_name)
 		end
 
 		-- require("mason-lspconfig").setup({
